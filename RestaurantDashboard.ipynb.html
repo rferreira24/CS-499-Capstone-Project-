@@ -1,0 +1,262 @@
+<html>
+<head>
+<title>RestaurantDashboard.ipynb</title>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+<style type="text/css">
+.s0 { color: #bcbec4;}
+.s1 { color: #cf8e6d;}
+.s2 { color: #bcbec4;}
+.s3 { color: #6aab73;}
+.s4 { color: #7a7e85;}
+.s5 { color: #2aacb8;}
+.ls0 { height: 1px; border-width: 0; color: #43454a; background-color:#43454a}
+</style>
+</head>
+<body bgcolor="#191a1c">
+<table CELLSPACING=0 CELLPADDING=5 COLS=1 WIDTH="100%" BGCOLOR="#606060" >
+<tr><td><center>
+<font face="Arial, Helvetica" color="#000000">
+RestaurantDashboard.ipynb</font>
+</center></td></tr></table>
+<pre><span class="s0">#%% 
+</span><span class="s1">from </span><span class="s0">dash </span><span class="s1">import </span><span class="s0">Dash</span>
+<span class="s1">import </span><span class="s0">dash_leaflet </span><span class="s1">as </span><span class="s0">dl</span>
+<span class="s1">from </span><span class="s0">dash </span><span class="s1">import </span><span class="s0">dcc</span><span class="s2">, </span><span class="s0">html</span>
+<span class="s1">import </span><span class="s0">plotly</span><span class="s2">.</span><span class="s0">express </span><span class="s1">as </span><span class="s0">px</span>
+<span class="s1">from </span><span class="s0">dash </span><span class="s1">import </span><span class="s0">dash_table</span>
+<span class="s1">from </span><span class="s0">dash</span><span class="s2">.</span><span class="s0">dependencies </span><span class="s1">import </span><span class="s0">Input</span><span class="s2">, </span><span class="s0">Output</span><span class="s2">, </span><span class="s0">State</span>
+<span class="s1">import </span><span class="s0">base64</span>
+<span class="s1">import </span><span class="s0">os</span>
+<span class="s1">import </span><span class="s0">numpy </span><span class="s1">as </span><span class="s0">np</span>
+<span class="s1">import </span><span class="s0">pandas </span><span class="s1">as </span><span class="s0">pd</span>
+<span class="s1">import </span><span class="s0">matplotlib</span><span class="s2">.</span><span class="s0">pyplot </span><span class="s1">as </span><span class="s0">plt</span>
+
+<span class="s1">from </span><span class="s0">database </span><span class="s1">import </span><span class="s0">RestaurantSalesData</span>
+
+<span class="s1">import </span><span class="s0">dash_auth</span>
+<span class="s1">from </span><span class="s0">werkzeug</span><span class="s2">.</span><span class="s0">security </span><span class="s1">import </span><span class="s0">check_password_hash</span>
+
+<span class="s0">username </span><span class="s2">= </span><span class="s3">'RestaurantManager'</span>
+<span class="s0">password </span><span class="s2">= </span><span class="s3">'SNHUManager1234'</span>
+
+<span class="s4"># Function that cleans the data</span>
+<span class="s1">def </span><span class="s0">clean_sales_data</span><span class="s2">(</span><span class="s0">records</span><span class="s2">):</span>
+    <span class="s0">cleaned_df </span><span class="s2">= </span><span class="s0">pd</span><span class="s2">.</span><span class="s0">DataFrame</span><span class="s2">.</span><span class="s0">from_records</span><span class="s2">(</span><span class="s0">records</span><span class="s2">)</span>
+    <span class="s0">cleaned_df </span><span class="s2">= </span><span class="s0">cleaned_df</span><span class="s2">.</span><span class="s0">drop</span><span class="s2">(</span><span class="s0">columns</span><span class="s2">=[</span><span class="s3">&quot;_id&quot;</span><span class="s2">], </span><span class="s0">errors</span><span class="s2">=</span><span class="s3">&quot;ignore&quot;</span><span class="s2">)</span>
+
+    <span class="s0">cleaned_df</span><span class="s2">.</span><span class="s0">columns </span><span class="s2">= </span><span class="s0">cleaned_df</span><span class="s2">.</span><span class="s0">columns</span><span class="s2">.</span><span class="s0">str</span><span class="s2">.</span><span class="s0">strip</span><span class="s2">()</span>
+
+    <span class="s1">for </span><span class="s0">column </span><span class="s1">in </span><span class="s0">cleaned_df</span><span class="s2">.</span><span class="s0">select_dtypes</span><span class="s2">([</span><span class="s3">'object'</span><span class="s2">,</span><span class="s3">'string'</span><span class="s2">]):</span>
+        <span class="s0">cleaned_df</span><span class="s2">[</span><span class="s0">column</span><span class="s2">] = </span><span class="s0">cleaned_df</span><span class="s2">[</span><span class="s0">column</span><span class="s2">].</span><span class="s0">map</span><span class="s2">(</span>
+            <span class="s1">lambda </span><span class="s0">value</span><span class="s2">: </span><span class="s0">value</span><span class="s2">.</span><span class="s0">strip</span><span class="s2">() </span><span class="s1">if </span><span class="s0">isinstance</span><span class="s2">(</span><span class="s0">value</span><span class="s2">, </span><span class="s0">str</span><span class="s2">) </span><span class="s1">else </span><span class="s0">value</span>
+        <span class="s2">)</span>
+
+    <span class="s4"># Formats date to MM-DD-YYYY</span>
+    <span class="s1">if </span><span class="s3">&quot;Date&quot; </span><span class="s1">in </span><span class="s0">cleaned_df</span><span class="s2">.</span><span class="s0">columns</span><span class="s2">:</span>
+        <span class="s0">dates </span><span class="s2">= </span><span class="s0">cleaned_df</span><span class="s2">[</span><span class="s3">&quot;Date&quot;</span><span class="s2">].</span><span class="s0">map</span><span class="s2">(</span>
+            <span class="s1">lambda </span><span class="s0">value</span><span class="s2">: </span><span class="s0">pd</span><span class="s2">.</span><span class="s0">to_datetime</span><span class="s2">(</span>
+                <span class="s0">value</span><span class="s2">, </span><span class="s0">format</span><span class="s2">=</span><span class="s3">&quot;%d-%m-%Y&quot;</span><span class="s2">, </span><span class="s0">errors</span><span class="s2">=</span><span class="s3">&quot;raise&quot;</span>
+            <span class="s2">) </span><span class="s1">if </span><span class="s0">isinstance</span><span class="s2">(</span><span class="s0">value</span><span class="s2">, </span><span class="s0">str</span><span class="s2">) </span><span class="s1">else </span><span class="s0">value</span>
+        <span class="s2">)</span>
+
+        <span class="s0">cleaned_df</span><span class="s2">[</span><span class="s3">&quot;Date&quot;</span><span class="s2">] = </span><span class="s0">pd</span><span class="s2">.</span><span class="s0">to_datetime</span><span class="s2">(</span>
+            <span class="s0">dates</span><span class="s2">, </span><span class="s0">errors</span><span class="s2">=</span><span class="s3">&quot;raise&quot;</span>
+        <span class="s2">).</span><span class="s0">dt</span><span class="s2">.</span><span class="s0">strftime</span><span class="s2">(</span><span class="s3">&quot;%m/%d/%Y&quot;</span><span class="s2">)</span>
+
+    <span class="s1">return </span><span class="s0">cleaned_df</span>
+
+<span class="s4"># function that calculates item totals</span>
+<span class="s1">def </span><span class="s0">calculate_item_totals</span><span class="s2">(</span><span class="s0">records</span><span class="s2">):</span>
+    <span class="s0">item_totals </span><span class="s2">= {}</span>
+    <span class="s1">for </span><span class="s0">record </span><span class="s1">in </span><span class="s0">records</span><span class="s2">:</span>
+        <span class="s0">product </span><span class="s2">= </span><span class="s0">record</span><span class="s2">[</span><span class="s3">&quot;Product&quot;</span><span class="s2">]</span>
+        <span class="s0">quantity </span><span class="s2">= </span><span class="s0">float</span><span class="s2">(</span><span class="s0">record</span><span class="s2">[</span><span class="s3">&quot;Quantity&quot;</span><span class="s2">])</span>
+        <span class="s0">price </span><span class="s2">= </span><span class="s0">float</span><span class="s2">(</span><span class="s0">record</span><span class="s2">[</span><span class="s3">&quot;Price&quot;</span><span class="s2">])</span>
+
+        <span class="s1">if </span><span class="s0">product </span><span class="s1">not in </span><span class="s0">item_totals</span><span class="s2">:</span>
+            <span class="s0">item_totals</span><span class="s2">[</span><span class="s0">product</span><span class="s2">] = {</span>
+                <span class="s3">&quot;quantity&quot;</span><span class="s2">: </span><span class="s5">0.0</span><span class="s2">,</span>
+                <span class="s3">&quot;revenue&quot;</span><span class="s2">: </span><span class="s5">0.0</span>
+            <span class="s2">}</span>
+
+        <span class="s0">item_totals</span><span class="s2">[</span><span class="s0">product</span><span class="s2">][</span><span class="s3">&quot;quantity&quot;</span><span class="s2">] += </span><span class="s0">quantity</span>
+        <span class="s0">item_totals</span><span class="s2">[</span><span class="s0">product</span><span class="s2">][</span><span class="s3">&quot;revenue&quot;</span><span class="s2">] += </span><span class="s0">price </span><span class="s2">* </span><span class="s0">quantity</span>
+    <span class="s1">return </span><span class="s0">item_totals</span>
+
+<span class="s0">db </span><span class="s2">= </span><span class="s0">RestaurantSalesData</span><span class="s2">(</span><span class="s0">username</span><span class="s2">, </span><span class="s0">password</span><span class="s2">)</span>
+<span class="s0">df </span><span class="s2">= </span><span class="s0">clean_sales_data</span><span class="s2">(</span><span class="s0">db</span><span class="s2">.</span><span class="s0">read</span><span class="s2">({}))</span>
+
+<span class="s4"># Dashboard Layout / View</span>
+<span class="s0">app </span><span class="s2">= </span><span class="s0">Dash</span><span class="s2">(</span><span class="s0">__name__</span><span class="s2">)</span>
+
+<span class="s4"># login in screen</span>
+<span class="s1">def </span><span class="s0">verify_login</span><span class="s2">(</span><span class="s0">username</span><span class="s2">, </span><span class="s0">password</span><span class="s2">):</span>
+    <span class="s0">account </span><span class="s2">= </span><span class="s0">db</span><span class="s2">.</span><span class="s0">database</span><span class="s2">[</span><span class="s3">&quot;users&quot;</span><span class="s2">].</span><span class="s0">find_one</span><span class="s2">({</span><span class="s3">&quot;username&quot;</span><span class="s2">: </span><span class="s0">username</span><span class="s2">})</span>
+    <span class="s1">if </span><span class="s0">account </span><span class="s1">is None</span><span class="s2">:</span>
+        <span class="s1">return False</span>
+    <span class="s1">return </span><span class="s0">check_password_hash</span><span class="s2">(</span><span class="s0">account</span><span class="s2">[</span><span class="s3">&quot;password_hash&quot;</span><span class="s2">], </span><span class="s0">password</span><span class="s2">)</span>
+
+<span class="s0">auth </span><span class="s2">= </span><span class="s0">dash_auth</span><span class="s2">.</span><span class="s0">BasicAuth</span><span class="s2">(</span>
+    <span class="s0">app</span><span class="s2">,</span>
+    <span class="s0">auth_func</span><span class="s2">= </span><span class="s0">verify_login</span><span class="s2">,</span>
+    <span class="s0">public_routes</span><span class="s2">=[</span><span class="s3">&quot;/_alive_&lt;tokens&gt;&quot;</span><span class="s2">]</span>
+<span class="s2">)</span>
+
+<span class="s4"># Added in image of Burger and fries</span>
+<span class="s0">image_filename </span><span class="s2">= </span><span class="s3">'assets/burger.jpg'</span>
+<span class="s0">encoded_image </span><span class="s2">= </span><span class="s0">base64</span><span class="s2">.</span><span class="s0">b64encode</span><span class="s2">(</span><span class="s0">open</span><span class="s2">(</span><span class="s0">image_filename</span><span class="s2">, </span><span class="s3">'rb'</span><span class="s2">).</span><span class="s0">read</span><span class="s2">())</span>
+
+<span class="s0">app</span><span class="s2">.</span><span class="s0">layout </span><span class="s2">= </span><span class="s0">html</span><span class="s2">.</span><span class="s0">Div</span><span class="s2">([</span>
+    <span class="s0">html</span><span class="s2">.</span><span class="s0">Center</span><span class="s2">(</span><span class="s0">html</span><span class="s2">.</span><span class="s0">B</span><span class="s2">(</span><span class="s0">html</span><span class="s2">.</span><span class="s0">H1</span><span class="s2">(</span><span class="s3">'Restaurant Sales Dashboard'</span><span class="s2">))),</span>
+    <span class="s0">html</span><span class="s2">.</span><span class="s0">Center</span><span class="s2">(</span><span class="s0">html</span><span class="s2">.</span><span class="s0">B</span><span class="s2">(</span><span class="s0">html</span><span class="s2">.</span><span class="s0">H1</span><span class="s2">(</span><span class="s3">'Ryan Ferreira'</span><span class="s2">))),</span>
+    <span class="s0">html</span><span class="s2">.</span><span class="s0">Center</span><span class="s2">(</span>
+        <span class="s0">html</span><span class="s2">.</span><span class="s0">Img</span><span class="s2">(</span>
+             <span class="s0">src </span><span class="s2">= </span><span class="s3">'data:image/jpg;base64,{}'</span><span class="s2">.</span><span class="s0">format</span><span class="s2">(</span><span class="s0">encoded_image</span><span class="s2">.</span><span class="s0">decode</span><span class="s2">()),</span>
+            <span class="s0">style </span><span class="s2">= {</span><span class="s3">'height'</span><span class="s2">: </span><span class="s3">'150px'</span><span class="s2">}</span>
+        <span class="s2">)</span>
+    <span class="s2">),</span>
+    <span class="s0">html</span><span class="s2">.</span><span class="s0">Hr</span><span class="s2">(),</span>
+    <span class="s0">html</span><span class="s2">.</span><span class="s0">Div</span><span class="s2">([</span>
+      <span class="s4"># Filter Options</span>
+        <span class="s0">html</span><span class="s2">.</span><span class="s0">Label</span><span class="s2">(</span><span class="s3">&quot;Sales Filter&quot;</span><span class="s2">),</span>
+        <span class="s0">dcc</span><span class="s2">.</span><span class="s0">Dropdown</span><span class="s2">(</span>
+            <span class="s0">id </span><span class="s2">= </span><span class="s3">'restaurant_filter'</span><span class="s2">,</span>
+            <span class="s0">options </span><span class="s2">= [</span>
+                <span class="s2">{</span><span class="s3">'label'</span><span class="s2">: </span><span class="s3">'Reset'</span><span class="s2">, </span><span class="s3">'value'</span><span class="s2">: </span><span class="s3">'all'</span><span class="s2">},</span>
+                <span class="s2">{</span><span class="s3">'label'</span><span class="s2">: </span><span class="s3">'Date'</span><span class="s2">, </span><span class="s3">'value'</span><span class="s2">: </span><span class="s3">'Date'</span><span class="s2">},</span>
+                <span class="s2">{</span><span class="s3">'label'</span><span class="s2">: </span><span class="s3">'Product'</span><span class="s2">, </span><span class="s3">'value'</span><span class="s2">: </span><span class="s3">'Product'</span><span class="s2">},</span>
+                <span class="s2">{</span><span class="s3">'label'</span><span class="s2">: </span><span class="s3">'Purchase Type'</span><span class="s2">, </span><span class="s3">'value'</span><span class="s2">: </span><span class="s3">'Purchase Type'</span><span class="s2">},</span>
+                <span class="s2">{</span><span class="s3">'label'</span><span class="s2">: </span><span class="s3">'Payment Method'</span><span class="s2">, </span><span class="s3">'value'</span><span class="s2">: </span><span class="s3">'Payment Method'</span><span class="s2">},</span>
+                <span class="s2">{</span><span class="s3">'label'</span><span class="s2">: </span><span class="s3">'City'</span><span class="s2">, </span><span class="s3">'value'</span><span class="s2">: </span><span class="s3">'City'</span><span class="s2">},</span>
+            <span class="s2">],</span>
+            <span class="s0">value </span><span class="s2">= </span><span class="s3">'all'</span><span class="s2">,</span>
+            <span class="s0">clearable </span><span class="s2">= </span><span class="s1">False</span><span class="s2">,</span>
+            <span class="s0">searchable </span><span class="s2">= </span><span class="s1">False</span>
+        <span class="s2">),</span>
+        <span class="s0">dcc</span><span class="s2">.</span><span class="s0">Dropdown</span><span class="s2">(</span>
+            <span class="s0">id</span><span class="s2">=</span><span class="s3">&quot;filter_value&quot;</span><span class="s2">,</span>
+            <span class="s0">options </span><span class="s2">= [],</span>
+            <span class="s0">placeholder </span><span class="s2">= </span><span class="s3">&quot;Choose a value&quot;</span><span class="s2">,</span>
+            <span class="s0">clearable </span><span class="s2">= </span><span class="s1">True</span><span class="s2">,</span>
+            <span class="s0">searchable </span><span class="s2">= </span><span class="s1">False</span>
+        <span class="s2">),</span>
+    <span class="s2">]),</span>
+    <span class="s0">html</span><span class="s2">.</span><span class="s0">Hr</span><span class="s2">(),</span>
+    <span class="s0">dash_table</span><span class="s2">.</span><span class="s0">DataTable</span><span class="s2">(</span><span class="s0">id</span><span class="s2">=</span><span class="s3">'restaurant_table'</span><span class="s2">,</span>
+                         <span class="s0">columns </span><span class="s2">= [{</span><span class="s3">&quot;name&quot;</span><span class="s2">: </span><span class="s0">i</span><span class="s2">, </span><span class="s3">&quot;id&quot;</span><span class="s2">: </span><span class="s0">i</span><span class="s2">} </span><span class="s1">for </span><span class="s0">i </span><span class="s1">in </span><span class="s0">df</span><span class="s2">.</span><span class="s0">columns</span><span class="s2">],</span>
+                         <span class="s0">data </span><span class="s2">= </span><span class="s0">df</span><span class="s2">.</span><span class="s0">to_dict</span><span class="s2">(</span><span class="s3">'records'</span><span class="s2">),</span>
+                         <span class="s0">page_size </span><span class="s2">= </span><span class="s5">10</span><span class="s2">,</span>
+                         <span class="s0">style_table </span><span class="s2">= {</span><span class="s3">&quot;overflowX&quot;</span><span class="s2">: </span><span class="s3">&quot;auto&quot;</span><span class="s2">,}</span>
+                        <span class="s2">),</span>
+    <span class="s0">html</span><span class="s2">.</span><span class="s0">Hr</span><span class="s2">(),</span>
+    <span class="s0">dcc</span><span class="s2">.</span><span class="s0">Graph</span><span class="s2">(</span><span class="s0">id</span><span class="s2">=</span><span class="s3">&quot;quantity_chart&quot;</span><span class="s2">),</span>
+    <span class="s0">dcc</span><span class="s2">.</span><span class="s0">Graph</span><span class="s2">(</span><span class="s0">id</span><span class="s2">=</span><span class="s3">&quot;revenue_chart&quot;</span><span class="s2">),</span>
+
+<span class="s2">])</span>
+
+<span class="s2">@</span><span class="s0">app</span><span class="s2">.</span><span class="s0">callback</span><span class="s2">(</span>
+    <span class="s0">Output</span><span class="s2">(</span><span class="s3">&quot;filter_value&quot;</span><span class="s2">, </span><span class="s3">&quot;options&quot;</span><span class="s2">),</span>
+    <span class="s0">Output</span><span class="s2">(</span><span class="s3">'filter_value'</span><span class="s2">, </span><span class="s3">'value'</span><span class="s2">),</span>
+    <span class="s2">[</span><span class="s0">Input</span><span class="s2">(</span><span class="s3">'restaurant_filter'</span><span class="s2">, </span><span class="s3">'value'</span><span class="s2">)]</span>
+<span class="s2">)</span>
+<span class="s1">def </span><span class="s0">update_filter_options</span><span class="s2">(</span><span class="s0">field</span><span class="s2">):</span>
+    <span class="s1">if </span><span class="s0">field </span><span class="s2">== </span><span class="s3">'all'</span><span class="s2">:</span>
+        <span class="s1">return </span><span class="s2">[], </span><span class="s1">None</span>
+    <span class="s0">values </span><span class="s2">= </span><span class="s0">sorted</span><span class="s2">(</span><span class="s0">df</span><span class="s2">[</span><span class="s0">field</span><span class="s2">].</span><span class="s0">dropna</span><span class="s2">().</span><span class="s0">unique</span><span class="s2">())</span>
+    <span class="s0">options </span><span class="s2">= [{</span><span class="s3">'label'</span><span class="s2">: </span><span class="s0">value</span><span class="s2">, </span><span class="s3">'value'</span><span class="s2">: </span><span class="s0">value</span><span class="s2">} </span><span class="s1">for </span><span class="s0">value </span><span class="s1">in </span><span class="s0">values</span><span class="s2">]</span>
+    <span class="s1">return </span><span class="s0">options</span><span class="s2">, </span><span class="s1">None</span>
+
+<span class="s2">@</span><span class="s0">app</span><span class="s2">.</span><span class="s0">callback</span><span class="s2">(</span>
+    <span class="s0">Output</span><span class="s2">(</span><span class="s3">&quot;restaurant_table&quot;</span><span class="s2">, </span><span class="s3">&quot;data&quot;</span><span class="s2">),</span>
+    <span class="s0">Input</span><span class="s2">(</span><span class="s3">'restaurant_filter'</span><span class="s2">, </span><span class="s3">'value'</span><span class="s2">),</span>
+    <span class="s0">Input</span><span class="s2">(</span><span class="s3">'filter_value'</span><span class="s2">, </span><span class="s3">'value'</span><span class="s2">)</span>
+<span class="s2">)</span>
+<span class="s1">def </span><span class="s0">update_dashboard</span><span class="s2">(</span><span class="s0">field</span><span class="s2">,</span><span class="s0">value</span><span class="s2">):</span>
+   <span class="s1">if </span><span class="s0">field </span><span class="s2">== </span><span class="s3">'all' </span><span class="s1">or </span><span class="s0">value </span><span class="s1">is None</span><span class="s2">:</span>
+        <span class="s1">return </span><span class="s0">df</span><span class="s2">.</span><span class="s0">to_dict</span><span class="s2">(</span><span class="s3">'records'</span><span class="s2">)</span>
+   <span class="s1">return </span><span class="s0">df</span><span class="s2">.</span><span class="s0">loc</span><span class="s2">[</span><span class="s0">df</span><span class="s2">[</span><span class="s0">field</span><span class="s2">] == </span><span class="s0">value</span><span class="s2">].</span><span class="s0">to_dict</span><span class="s2">(</span><span class="s3">'records'</span><span class="s2">)</span>
+
+<span class="s2">@</span><span class="s0">app</span><span class="s2">.</span><span class="s0">callback</span><span class="s2">(</span>
+    <span class="s0">Output</span><span class="s2">(</span><span class="s3">&quot;revenue_chart&quot;</span><span class="s2">, </span><span class="s3">&quot;figure&quot;</span><span class="s2">),</span>
+    <span class="s0">Output</span><span class="s2">(</span><span class="s3">&quot;quantity_chart&quot;</span><span class="s2">, </span><span class="s3">&quot;figure&quot;</span><span class="s2">),</span>
+    <span class="s0">Input</span><span class="s2">(</span><span class="s3">&quot;restaurant_table&quot;</span><span class="s2">, </span><span class="s3">&quot;data&quot;</span><span class="s2">)</span>
+<span class="s2">)</span>
+<span class="s1">def </span><span class="s0">update_sales_chart</span><span class="s2">(</span><span class="s0">records</span><span class="s2">):</span>
+    <span class="s0">item_totals </span><span class="s2">= </span><span class="s0">calculate_item_totals</span><span class="s2">(</span><span class="s0">records </span><span class="s1">or </span><span class="s2">[])</span>
+
+    <span class="s0">summary_rows </span><span class="s2">=[]</span>
+
+    <span class="s1">for </span><span class="s0">product</span><span class="s2">, </span><span class="s0">totals </span><span class="s1">in </span><span class="s0">item_totals</span><span class="s2">.</span><span class="s0">items</span><span class="s2">():</span>
+        <span class="s0">summary_rows</span><span class="s2">.</span><span class="s0">append</span><span class="s2">({</span>
+            <span class="s3">&quot;Product&quot; </span><span class="s2">: </span><span class="s0">product</span><span class="s2">,</span>
+            <span class="s3">&quot;Quantity&quot; </span><span class="s2">: </span><span class="s0">totals</span><span class="s2">[</span><span class="s3">&quot;quantity&quot;</span><span class="s2">],</span>
+            <span class="s3">&quot;Revenue&quot; </span><span class="s2">: </span><span class="s0">round </span><span class="s2">(</span><span class="s0">totals</span><span class="s2">[</span><span class="s3">&quot;revenue&quot;</span><span class="s2">], </span><span class="s5">2</span><span class="s2">)</span>
+        <span class="s2">})</span>
+
+    <span class="s0">summary_df </span><span class="s2">= </span><span class="s0">pd</span><span class="s2">.</span><span class="s0">DataFrame</span><span class="s2">(</span>
+        <span class="s0">summary_rows</span><span class="s2">,</span>
+        <span class="s0">columns </span><span class="s2">= [</span><span class="s3">&quot;Product&quot;</span><span class="s2">, </span><span class="s3">&quot;Quantity&quot;</span><span class="s2">, </span><span class="s3">&quot;Revenue&quot;</span><span class="s2">]</span>
+    <span class="s2">)</span>
+    <span class="s0">quantity_figure </span><span class="s2">= </span><span class="s0">px</span><span class="s2">.</span><span class="s0">bar</span><span class="s2">(</span>
+        <span class="s0">summary_df</span><span class="s2">,</span>
+        <span class="s0">x </span><span class="s2">= </span><span class="s3">&quot;Product&quot;</span><span class="s2">,</span>
+        <span class="s0">y </span><span class="s2">= </span><span class="s3">&quot;Quantity&quot;</span><span class="s2">,</span>
+        <span class="s0">title </span><span class="s2">= </span><span class="s3">&quot;Total Quantity sold by Product&quot;</span><span class="s2">,</span>
+    <span class="s2">)</span>
+    <span class="s0">revenue_figure </span><span class="s2">= </span><span class="s0">px</span><span class="s2">.</span><span class="s0">bar</span><span class="s2">(</span>
+        <span class="s0">summary_df</span><span class="s2">,</span>
+        <span class="s0">x </span><span class="s2">= </span><span class="s3">&quot;Product&quot;</span><span class="s2">,</span>
+        <span class="s0">y </span><span class="s2">= </span><span class="s3">&quot;Revenue&quot;</span><span class="s2">,</span>
+        <span class="s0">title </span><span class="s2">= </span><span class="s3">&quot;Total Revenue by Product&quot;</span><span class="s2">,</span>
+    <span class="s2">)</span>
+
+    <span class="s0">revenue_figure</span><span class="s2">.</span><span class="s0">update_traces</span><span class="s2">(</span>
+        <span class="s0">hovertemplate</span><span class="s2">=</span><span class="s3">&quot;%{x}&lt;br&gt;Revenue: %{y}&lt;br&gt;%{y}&lt;extra&gt;&lt;/extra&gt;&quot;</span><span class="s2">,</span>
+    <span class="s2">)</span>
+    <span class="s1">return </span><span class="s0">quantity_figure</span><span class="s2">, </span><span class="s0">revenue_figure</span>
+
+<span class="s0">app</span><span class="s2">.</span><span class="s0">run</span><span class="s2">(</span><span class="s0">jupyter_mode</span><span class="s2">=</span><span class="s3">&quot;external&quot;</span><span class="s2">, </span><span class="s0">debug</span><span class="s2">=</span><span class="s1">True</span><span class="s2">)</span><hr class="ls0"><span class="s0">#%% 
+</span><span class="s4"># Confirms that my account was created</span>
+<span class="s0">account </span><span class="s2">=</span><span class="s0">db</span><span class="s2">.</span><span class="s0">database</span><span class="s2">[</span><span class="s3">&quot;users&quot;</span><span class="s2">].</span><span class="s0">find_one</span><span class="s2">(</span>
+    <span class="s2">{</span><span class="s3">&quot;username&quot;</span><span class="s2">: </span><span class="s3">&quot;RestaurantManager&quot;</span><span class="s2">}</span>
+<span class="s2">)</span>
+<span class="s0">print</span><span class="s2">(</span><span class="s3">&quot;Account found:&quot;</span><span class="s2">, </span><span class="s0">account </span><span class="s1">is not None</span><span class="s2">)</span>
+<span class="s0">print</span><span class="s2">(</span>
+    <span class="s3">&quot;Password hash found:&quot;</span><span class="s2">,</span>
+    <span class="s0">account </span><span class="s1">is not None and </span><span class="s3">&quot;password_hash&quot; </span><span class="s1">in </span><span class="s0">account</span>
+<span class="s2">)</span><hr class="ls0"><span class="s0">#%% 
+</span><span class="s4"># Loops and displays all accounts created</span>
+<span class="s1">for </span><span class="s0">user </span><span class="s1">in </span><span class="s0">db</span><span class="s2">.</span><span class="s0">database</span><span class="s2">[</span><span class="s3">&quot;users&quot;</span><span class="s2">].</span><span class="s0">find</span><span class="s2">({}):</span>
+    <span class="s0">print</span><span class="s2">(</span><span class="s3">&quot;Username:&quot;</span><span class="s2">,</span><span class="s0">repr</span><span class="s2">(</span><span class="s0">user</span><span class="s2">.</span><span class="s0">get</span><span class="s2">(</span><span class="s3">&quot;username&quot;</span><span class="s2">)))</span>
+    <span class="s0">print</span><span class="s2">(</span><span class="s3">&quot;Field names: &quot;</span><span class="s2">, </span><span class="s0">list</span><span class="s2">(</span><span class="s0">user</span><span class="s2">.</span><span class="s0">keys</span><span class="s2">()))</span>
+<hr class="ls0"><span class="s0">#%% 
+</span><span class="s4"># test to ensure that validation rules in MongoDB were applied</span>
+
+<span class="s1">from </span><span class="s0">datetime </span><span class="s1">import </span><span class="s0">datetime</span>
+<span class="s1">from </span><span class="s0">bson </span><span class="s1">import </span><span class="s0">ObjectId</span>
+<span class="s1">from </span><span class="s0">pymongo</span><span class="s2">.</span><span class="s0">errors </span><span class="s1">import </span><span class="s0">WriteError</span>
+
+<span class="s0">test_id </span><span class="s2">= </span><span class="s0">ObjectId</span><span class="s2">()</span>
+<span class="s0">sales </span><span class="s2">= </span><span class="s0">db</span><span class="s2">.</span><span class="s0">database</span><span class="s2">[</span><span class="s3">&quot;raw_sales&quot;</span><span class="s2">]</span>
+
+<span class="s1">try</span><span class="s2">:</span>
+    <span class="s0">sales</span><span class="s2">.</span><span class="s0">insert_one</span><span class="s2">({</span>
+        <span class="s3">&quot;_id&quot;</span><span class="s2">: </span><span class="s0">test_id</span><span class="s2">,</span>
+        <span class="s3">&quot;Date&quot;</span><span class="s2">: </span><span class="s0">datetime</span><span class="s2">(</span><span class="s5">2022</span><span class="s2">, </span><span class="s5">11</span><span class="s2">, </span><span class="s5">7</span><span class="s2">),</span>
+        <span class="s3">&quot;Price&quot;</span><span class="s2">: </span><span class="s5">3.49</span><span class="s2">,</span>
+        <span class="s3">&quot;Quantity&quot;</span><span class="s2">: </span><span class="s5">1</span>
+    <span class="s2">})</span>
+<span class="s1">except </span><span class="s0">WriteError </span><span class="s1">as </span><span class="s0">error</span><span class="s2">:</span>
+    <span class="s1">if </span><span class="s0">error</span><span class="s2">.</span><span class="s0">code </span><span class="s2">== </span><span class="s5">121</span><span class="s2">:</span>
+        <span class="s0">print</span><span class="s2">(</span><span class="s3">&quot;PASS: MongoDB rejected the missing Product field.&quot;</span><span class="s2">)</span>
+    <span class="s1">else</span><span class="s2">:</span>
+        <span class="s1">raise</span>
+<span class="s1">else</span><span class="s2">:</span>
+    <span class="s0">print</span><span class="s2">(</span><span class="s3">&quot;FAIL: MongoDB accepted the invalid record.&quot;</span><span class="s2">)</span>
+<span class="s1">finally</span><span class="s2">:</span>
+<span class="s4"># Removes only this test record if it was accepted.</span>
+    <span class="s0">sales</span><span class="s2">.</span><span class="s0">delete_one</span><span class="s2">({</span><span class="s3">&quot;_id&quot;</span><span class="s2">: </span><span class="s0">test_id</span><span class="s2">})</span>
+<hr class="ls0"><span class="s0">#%% 
+</span></pre>
+</body>
+</html>

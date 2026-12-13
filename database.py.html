@@ -1,0 +1,92 @@
+<html>
+<head>
+<title>database.py</title>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+<style type="text/css">
+.s0 { color: #bcbec4;}
+.s1 { color: #cf8e6d;}
+.s2 { color: #bcbec4;}
+.s3 { color: #6aab73;}
+.s4 { color: #2aacb8;}
+.s5 { color: #7a7e85;}
+</style>
+</head>
+<body bgcolor="#191a1c">
+<table CELLSPACING=0 CELLPADDING=5 COLS=1 WIDTH="100%" BGCOLOR="#606060" >
+<tr><td><center>
+<font face="Arial, Helvetica" color="#000000">
+database.py</font>
+</center></td></tr></table>
+<pre>
+<span class="s1">from </span><span class="s0">pymongo </span><span class="s1">import </span><span class="s0">MongoClient</span>
+<span class="s1">from </span><span class="s0">bson</span><span class="s2">.</span><span class="s0">objectid </span><span class="s1">import </span><span class="s0">ObjectId</span>
+<span class="s1">from </span><span class="s0">datetime </span><span class="s1">import </span><span class="s0">datetime</span>
+
+<span class="s1">class </span><span class="s0">RestaurantSalesData</span><span class="s2">(</span><span class="s0">object</span><span class="s2">):</span>
+    <span class="s1">def </span><span class="s0">__init__</span><span class="s2">(</span><span class="s0">self</span><span class="s2">,</span><span class="s0">username</span><span class="s2">, </span><span class="s0">password</span><span class="s2">):</span>
+        <span class="s0">USER </span><span class="s2">= </span><span class="s3">'RestaurantManager'</span>
+        <span class="s0">PASSWORD </span><span class="s2">= </span><span class="s3">'SNHUManager1234'</span>
+        <span class="s0">HOST </span><span class="s2">= </span><span class="s3">'localhost'</span>
+        <span class="s0">PORT </span><span class="s2">= </span><span class="s4">27017</span>
+        <span class="s0">DB </span><span class="s2">= </span><span class="s3">'restaurant_sales'</span>
+        <span class="s0">COLLECTION </span><span class="s2">= </span><span class="s3">'raw_sales'</span>
+
+        <span class="s5"># Connects to restaurant_sales database</span>
+        <span class="s0">self</span><span class="s2">.</span><span class="s0">client </span><span class="s2">= </span><span class="s0">MongoClient</span><span class="s2">(</span><span class="s3">'localhost'</span><span class="s2">, </span><span class="s4">27017</span><span class="s2">)</span>
+        <span class="s0">self</span><span class="s2">.</span><span class="s0">database </span><span class="s2">= </span><span class="s0">self</span><span class="s2">.</span><span class="s0">client</span><span class="s2">.</span><span class="s0">restaurant_sales</span>
+        <span class="s0">self</span><span class="s2">.</span><span class="s0">collection </span><span class="s2">= </span><span class="s0">self</span><span class="s2">.</span><span class="s0">database</span><span class="s2">.</span><span class="s0">raw_sales</span>
+
+<span class="s5"># Function for C in CRUD</span>
+    <span class="s1">def </span><span class="s0">create</span><span class="s2">(</span><span class="s0">self</span><span class="s2">,</span><span class="s0">data </span><span class="s2">):</span>
+        <span class="s1">if </span><span class="s0">data </span><span class="s1">is not None</span><span class="s2">:</span>
+            <span class="s0">self</span><span class="s2">.</span><span class="s0">collection</span><span class="s2">.</span><span class="s0">insert_one</span><span class="s2">(</span><span class="s0">data</span><span class="s2">)</span>
+            <span class="s1">return True</span>
+        <span class="s1">else</span><span class="s2">:</span>
+            <span class="s1">return False</span>
+<span class="s5"># Function for R in CRUD</span>
+    <span class="s1">def </span><span class="s0">read</span><span class="s2">(</span><span class="s0">self</span><span class="s2">,</span><span class="s0">query</span><span class="s2">):</span>
+        <span class="s1">if </span><span class="s0">query </span><span class="s1">is not None</span><span class="s2">:</span>
+            <span class="s0">results </span><span class="s2">= </span><span class="s0">self</span><span class="s2">.</span><span class="s0">collection</span><span class="s2">.</span><span class="s0">find</span><span class="s2">(</span><span class="s0">query</span><span class="s2">)</span>
+            <span class="s1">return </span><span class="s0">list</span><span class="s2">(</span><span class="s0">results</span><span class="s2">)</span>
+        <span class="s1">else</span><span class="s2">:</span>
+            <span class="s1">return </span><span class="s2">[]</span>
+
+    <span class="s1">def </span><span class="s0">update</span><span class="s2">(</span><span class="s0">self</span><span class="s2">, </span><span class="s0">query</span><span class="s2">, </span><span class="s0">new_values</span><span class="s2">):</span>
+        <span class="s1">if </span><span class="s0">query </span><span class="s1">is not None and </span><span class="s0">new_values </span><span class="s1">is not None</span><span class="s2">:</span>
+            <span class="s0">results </span><span class="s2">= </span><span class="s0">self</span><span class="s2">.</span><span class="s0">collection</span><span class="s2">.</span><span class="s0">update_many</span><span class="s2">(</span>
+                <span class="s0">query</span><span class="s2">,</span>
+                <span class="s2">{</span><span class="s3">'$set'</span><span class="s2">: </span><span class="s0">new_values</span><span class="s2">},</span>
+            <span class="s2">)</span>
+            <span class="s1">return </span><span class="s0">results</span><span class="s2">.</span><span class="s0">modified_count</span>
+        <span class="s1">else</span><span class="s2">:</span>
+            <span class="s1">return </span><span class="s4">0</span>
+
+    <span class="s1">def </span><span class="s0">delete</span><span class="s2">(</span><span class="s0">self</span><span class="s2">, </span><span class="s0">query</span><span class="s2">):</span>
+        <span class="s1">if </span><span class="s0">query </span><span class="s1">is not None</span><span class="s2">:</span>
+            <span class="s0">results </span><span class="s2">= </span><span class="s0">self</span><span class="s2">.</span><span class="s0">collection</span><span class="s2">.</span><span class="s0">delete_many</span><span class="s2">(</span><span class="s0">query</span><span class="s2">)</span>
+            <span class="s1">return </span><span class="s0">results</span><span class="s2">.</span><span class="s0">deleted_count</span>
+        <span class="s1">else</span><span class="s2">:</span>
+            <span class="s1">return </span><span class="s4">0</span>
+
+<span class="s5"># Added validation of MongoDB connection</span>
+<span class="s1">if </span><span class="s0">__name__ </span><span class="s2">== </span><span class="s3">'__main__'</span><span class="s2">:</span>
+    <span class="s0">sales </span><span class="s2">= </span><span class="s0">RestaurantSalesData</span><span class="s2">(</span><span class="s3">'username'</span><span class="s2">, </span><span class="s3">'password'</span><span class="s2">)</span>
+
+    <span class="s1">try</span><span class="s2">:</span>
+        <span class="s0">sales</span><span class="s2">.</span><span class="s0">client</span><span class="s2">.</span><span class="s0">admind</span><span class="s2">.</span><span class="s0">command</span><span class="s2">(</span><span class="s3">&quot;ping&quot;</span><span class="s2">)</span>
+        <span class="s0">print</span><span class="s2">(</span><span class="s3">&quot;Connected to MongoDB!&quot;</span><span class="s2">)</span>
+        <span class="s0">print</span><span class="s2">(</span><span class="s3">&quot;Document Count: &quot;</span><span class="s2">, </span><span class="s0">sales</span><span class="s2">.</span><span class="s0">collection</span><span class="s2">.</span><span class="s0">count_documents</span><span class="s2">({}))</span>
+        <span class="s0">print</span><span class="s2">(</span><span class="s3">&quot;First record: &quot;</span><span class="s2">, </span><span class="s0">sales</span><span class="s2">.</span><span class="s0">collection</span><span class="s2">.</span><span class="s0">find_one</span><span class="s2">({}))</span>
+
+        <span class="s5"># Read Function Test</span>
+        <span class="s0">results </span><span class="s2">= </span><span class="s0">sales</span><span class="s2">.</span><span class="s0">read</span><span class="s2">({</span><span class="s3">&quot;Product&quot;</span><span class="s2">: </span><span class="s3">&quot;Fries&quot;</span><span class="s2">})</span>
+        <span class="s0">print</span><span class="s2">(</span><span class="s3">&quot;Fry records found: &quot;</span><span class="s2">, </span><span class="s0">len</span><span class="s2">(</span><span class="s0">results</span><span class="s2">))</span>
+
+        <span class="s5"># Prints the first five fry records</span>
+        <span class="s1">for </span><span class="s0">record </span><span class="s1">in </span><span class="s0">results</span><span class="s2">[:</span><span class="s4">5</span><span class="s2">]:</span>
+            <span class="s0">print</span><span class="s2">(</span><span class="s0">record</span><span class="s2">)</span>
+
+    <span class="s1">finally</span><span class="s2">:</span>
+        <span class="s0">sales</span><span class="s2">.</span><span class="s0">client</span><span class="s2">.</span><span class="s0">close</span><span class="s2">()</span></pre>
+</body>
+</html>

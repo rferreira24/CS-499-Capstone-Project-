@@ -1,0 +1,115 @@
+<html>
+<head>
+<title>validate_sales.py</title>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+<style type="text/css">
+.s0 { color: #cf8e6d;}
+.s1 { color: #bcbec4;}
+.s2 { color: #bcbec4;}
+.s3 { color: #7a7e85;}
+.s4 { color: #6aab73;}
+.s5 { color: #2aacb8;}
+</style>
+</head>
+<body bgcolor="#191a1c">
+<table CELLSPACING=0 CELLPADDING=5 COLS=1 WIDTH="100%" BGCOLOR="#606060" >
+<tr><td><center>
+<font face="Arial, Helvetica" color="#000000">
+validate_sales.py</font>
+</center></td></tr></table>
+<pre><span class="s0">from </span><span class="s1">datetime </span><span class="s0">import </span><span class="s1">datetime</span>
+<span class="s0">from </span><span class="s1">decimal </span><span class="s0">import </span><span class="s1">Decimal</span><span class="s2">, </span><span class="s1">ROUND_HALF_UP</span>
+<span class="s0">from </span><span class="s1">math </span><span class="s0">import </span><span class="s1">isfinite</span>
+
+<span class="s0">from </span><span class="s1">pymongo </span><span class="s0">import </span><span class="s1">MongoClient</span>
+
+<span class="s1">APPLY_CHANGES </span><span class="s2">= </span><span class="s0">False</span>
+
+<span class="s0">def </span><span class="s1">validate_sales</span><span class="s2">(</span><span class="s1">sales</span><span class="s2">):</span>
+    <span class="s3"># trims whitespace from strings</span>
+    <span class="s1">cleaned </span><span class="s2">= {</span>
+        <span class="s1">key</span><span class="s2">: </span><span class="s1">value</span><span class="s2">.</span><span class="s1">strip</span><span class="s2">() </span><span class="s0">if </span><span class="s1">isinstance</span><span class="s2">(</span><span class="s1">value</span><span class="s2">, </span><span class="s1">str</span><span class="s2">) </span><span class="s0">else </span><span class="s1">value</span>
+        <span class="s0">for </span><span class="s1">key</span><span class="s2">, </span><span class="s1">value </span><span class="s0">in </span><span class="s1">sales</span><span class="s2">.</span><span class="s1">items</span><span class="s2">()</span>
+    <span class="s2">}</span>
+
+    <span class="s3"># checks for invalid product records</span>
+    <span class="s1">product </span><span class="s2">= </span><span class="s1">cleaned</span><span class="s2">.</span><span class="s1">get</span><span class="s2">(</span><span class="s4">&quot;Product&quot;</span><span class="s2">)</span>
+    <span class="s0">if not </span><span class="s1">isinstance</span><span class="s2">(</span><span class="s1">product</span><span class="s2">, </span><span class="s1">str</span><span class="s2">) </span><span class="s0">or not </span><span class="s1">product</span><span class="s2">:</span>
+        <span class="s0">raise </span><span class="s1">ValueError</span><span class="s2">(</span><span class="s4">&quot;Invalid product value&quot;</span><span class="s2">)</span>
+
+    <span class="s1">date </span><span class="s2">= </span><span class="s1">cleaned</span><span class="s2">.</span><span class="s1">get</span><span class="s2">(</span><span class="s4">&quot;Date&quot;</span><span class="s2">)</span>
+    <span class="s0">if </span><span class="s1">isinstance</span><span class="s2">(</span><span class="s1">date</span><span class="s2">, </span><span class="s1">str</span><span class="s2">):</span>
+        <span class="s1">date </span><span class="s2">= </span><span class="s1">datetime</span><span class="s2">.</span><span class="s1">strptime</span><span class="s2">(</span><span class="s1">date</span><span class="s2">, </span><span class="s4">&quot;%d-%m-%Y&quot;</span><span class="s2">)</span>
+    <span class="s0">elif not </span><span class="s1">isinstance</span><span class="s2">(</span><span class="s1">date</span><span class="s2">, </span><span class="s1">datetime</span><span class="s2">):</span>
+        <span class="s0">raise </span><span class="s1">ValueError</span><span class="s2">(</span><span class="s4">&quot;Invalid date value&quot;</span><span class="s2">)</span>
+
+    <span class="s1">price </span><span class="s2">= </span><span class="s1">float</span><span class="s2">(</span><span class="s1">cleaned</span><span class="s2">[</span><span class="s4">&quot;Price&quot;</span><span class="s2">])</span>
+    <span class="s0">if not </span><span class="s1">isfinite</span><span class="s2">(</span><span class="s1">price</span><span class="s2">) </span><span class="s0">or </span><span class="s1">price </span><span class="s2">&lt;= </span><span class="s5">0</span><span class="s2">:</span>
+        <span class="s0">raise </span><span class="s1">ValueError</span><span class="s2">(</span><span class="s4">&quot;Invalid price value&quot;</span><span class="s2">)</span>
+
+    <span class="s1">quantity </span><span class="s2">= </span><span class="s1">Decimal</span><span class="s2">(</span><span class="s1">str</span><span class="s2">(</span><span class="s1">cleaned</span><span class="s2">[</span><span class="s4">&quot;Quantity&quot;</span><span class="s2">]))</span>
+    <span class="s0">if not </span><span class="s1">quantity</span><span class="s2">.</span><span class="s1">is_finite</span><span class="s2">() </span><span class="s0">or </span><span class="s1">quantity </span><span class="s2">&lt; </span><span class="s5">0</span><span class="s2">:</span>
+        <span class="s0">raise </span><span class="s1">ValueError</span><span class="s2">(</span><span class="s4">&quot;Quantity must be nonnegative&quot;</span><span class="s2">)</span>
+
+    <span class="s1">cleaned</span><span class="s2">[</span><span class="s4">&quot;Date&quot;</span><span class="s2">] = </span><span class="s1">date</span>
+    <span class="s1">cleaned</span><span class="s2">[</span><span class="s4">&quot;Price&quot;</span><span class="s2">] = </span><span class="s1">price</span>
+    <span class="s1">cleaned</span><span class="s2">[</span><span class="s4">&quot;Quantity&quot;</span><span class="s2">] = </span><span class="s1">int</span><span class="s2">(</span>
+        <span class="s1">quantity</span><span class="s2">.</span><span class="s1">quantize</span><span class="s2">(</span><span class="s1">Decimal</span><span class="s2">(</span><span class="s4">&quot;1&quot;</span><span class="s2">), </span><span class="s1">rounding</span><span class="s2">=</span><span class="s1">ROUND_HALF_UP</span><span class="s2">)</span>
+    <span class="s2">)</span>
+    <span class="s0">return </span><span class="s1">cleaned</span>
+
+<span class="s0">def </span><span class="s1">main</span><span class="s2">():</span>
+    <span class="s0">with </span><span class="s1">MongoClient</span><span class="s2">(</span><span class="s4">&quot;mongodb://localhost:27017/&quot;</span><span class="s2">) </span><span class="s0">as </span><span class="s1">client</span><span class="s2">:</span>
+        <span class="s1">collection </span><span class="s2">= </span><span class="s1">client</span><span class="s2">[</span><span class="s4">&quot;restaurant_sales&quot;</span><span class="s2">][</span><span class="s4">&quot;raw_sales&quot;</span><span class="s2">]</span>
+        <span class="s1">pending </span><span class="s2">= []</span>
+        <span class="s1">errors </span><span class="s2">= []</span>
+
+        <span class="s0">for </span><span class="s1">record </span><span class="s0">in </span><span class="s1">collection</span><span class="s2">.</span><span class="s1">find</span><span class="s2">({}):</span>
+            <span class="s0">try</span><span class="s2">:</span>
+                <span class="s1">cleaned </span><span class="s2">= </span><span class="s1">validate_sales</span><span class="s2">(</span><span class="s1">record</span><span class="s2">)</span>
+                <span class="s1">pending</span><span class="s2">.</span><span class="s1">append</span><span class="s2">(</span><span class="s1">cleaned</span><span class="s2">)</span>
+
+                <span class="s0">if </span><span class="s1">len</span><span class="s2">(</span><span class="s1">pending</span><span class="s2">) &lt;= </span><span class="s5">5</span><span class="s2">:</span>
+                    <span class="s1">print</span><span class="s2">(</span>
+                        <span class="s4">f&quot;Order </span><span class="s0">{</span><span class="s1">record</span><span class="s2">.</span><span class="s1">get</span><span class="s2">(</span><span class="s4">'Order ID'</span><span class="s2">)</span><span class="s0">}</span><span class="s4">: &quot;</span>
+                        <span class="s4">f&quot;Date </span><span class="s0">{</span><span class="s1">record</span><span class="s2">.</span><span class="s1">get</span><span class="s2">(</span><span class="s4">'Date'</span><span class="s2">)</span><span class="s0">} </span><span class="s4">→ &quot;</span>
+                        <span class="s4">f&quot;</span><span class="s0">{</span><span class="s1">cleaned</span><span class="s2">[</span><span class="s4">'Date'</span><span class="s2">]</span><span class="s0">:</span><span class="s4">%m/%d/%Y</span><span class="s0">}</span><span class="s4">; &quot;</span>
+                        <span class="s4">f&quot;Quantity </span><span class="s0">{</span><span class="s1">record</span><span class="s2">.</span><span class="s1">get</span><span class="s2">(</span><span class="s4">'Quantity'</span><span class="s2">)</span><span class="s0">} </span><span class="s4">→ &quot;</span>
+                        <span class="s4">f&quot;</span><span class="s0">{</span><span class="s1">cleaned</span><span class="s2">[</span><span class="s4">'Quantity'</span><span class="s2">]</span><span class="s0">}</span><span class="s4">&quot;</span>
+                    <span class="s2">)</span>
+            <span class="s0">except </span><span class="s2">(</span><span class="s1">ValueError</span><span class="s2">, </span><span class="s1">TypeError</span><span class="s2">, </span><span class="s1">KeyError</span><span class="s2">, </span><span class="s1">ArithmeticError</span><span class="s2">) </span><span class="s0">as </span><span class="s1">error</span><span class="s2">:</span>
+                <span class="s1">errors</span><span class="s2">.</span><span class="s1">append</span><span class="s2">(</span>
+                    <span class="s4">f&quot;Order </span><span class="s0">{</span><span class="s1">record</span><span class="s2">.</span><span class="s1">get</span><span class="s2">(</span><span class="s4">'Order ID'</span><span class="s2">)</span><span class="s0">}</span><span class="s4">: </span><span class="s0">{</span><span class="s1">error</span><span class="s0">}</span><span class="s4">&quot;</span>
+                <span class="s2">)</span>
+
+        <span class="s1">print</span><span class="s2">(</span><span class="s4">f&quot;</span><span class="s0">\n</span><span class="s4">Valid records: </span><span class="s0">{</span><span class="s1">len</span><span class="s2">(</span><span class="s1">pending</span><span class="s2">)</span><span class="s0">}</span><span class="s4">&quot;</span><span class="s2">)</span>
+        <span class="s1">print</span><span class="s2">(</span><span class="s4">f&quot;Invalid records: </span><span class="s0">{</span><span class="s1">len</span><span class="s2">(</span><span class="s1">errors</span><span class="s2">)</span><span class="s0">}</span><span class="s4">&quot;</span><span class="s2">)</span>
+
+        <span class="s0">if </span><span class="s1">errors</span><span class="s2">:</span>
+            <span class="s0">for </span><span class="s1">error </span><span class="s0">in </span><span class="s1">errors</span><span class="s2">:</span>
+                <span class="s1">print</span><span class="s2">(</span><span class="s1">error</span><span class="s2">)</span>
+            <span class="s1">print</span><span class="s2">(</span><span class="s4">&quot;No records changed. Fix these errors first.&quot;</span><span class="s2">)</span>
+            <span class="s0">return</span>
+
+        <span class="s0">if not </span><span class="s1">APPLY_CHANGES</span><span class="s2">:</span>
+            <span class="s1">print</span><span class="s2">(</span><span class="s4">&quot;Preview only. No records changed.&quot;</span><span class="s2">)</span>
+            <span class="s0">return</span>
+
+        <span class="s1">modified </span><span class="s2">= </span><span class="s5">0</span>
+        <span class="s0">for </span><span class="s1">cleaned </span><span class="s0">in </span><span class="s1">pending</span><span class="s2">:</span>
+            <span class="s1">record_id </span><span class="s2">= </span><span class="s1">cleaned</span><span class="s2">.</span><span class="s1">pop</span><span class="s2">(</span><span class="s4">&quot;_id&quot;</span><span class="s2">)</span>
+            <span class="s1">result </span><span class="s2">= </span><span class="s1">collection</span><span class="s2">.</span><span class="s1">update_one</span><span class="s2">(</span>
+                <span class="s2">{</span><span class="s4">&quot;_id&quot;</span><span class="s2">: </span><span class="s1">record_id</span><span class="s2">},</span>
+                <span class="s2">{</span><span class="s4">&quot;$set&quot;</span><span class="s2">: </span><span class="s1">cleaned</span><span class="s2">}</span>
+            <span class="s2">)</span>
+            <span class="s1">modified </span><span class="s2">+= </span><span class="s1">result</span><span class="s2">.</span><span class="s1">modified_count</span>
+
+        <span class="s1">print</span><span class="s2">(</span><span class="s4">f&quot;Modified records: </span><span class="s0">{</span><span class="s1">modified</span><span class="s0">}</span><span class="s4">&quot;</span><span class="s2">)</span>
+
+
+<span class="s0">if </span><span class="s1">__name__ </span><span class="s2">== </span><span class="s4">&quot;__main__&quot;</span><span class="s2">:</span>
+    <span class="s1">main</span><span class="s2">()</span>
+
+</pre>
+</body>
+</html>
